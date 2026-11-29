@@ -187,8 +187,9 @@ class ToyTennisGame(
         if (isNetworked) broadcast()
     }
 
+    override val isPaused: Boolean @Synchronized get() = paused
+
     @Synchronized
-    override val isPaused: Boolean get() = paused
     override fun pause() { paused = true }
 
     @Synchronized
