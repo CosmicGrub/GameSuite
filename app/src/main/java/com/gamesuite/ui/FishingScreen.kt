@@ -316,7 +316,13 @@ fun FishingScreen(
         onHint = if (isNetworked) null else ({ game.requestHint() }),
         buttonFill = pal.bg, buttonContent = pal.text,
         leaveTitle = stringResource(R.string.ccl_leave_title),
-        leaveBody = stringResource(if (finished > 0) R.string.ccl_leave_body_session else R.string.ccl_leave_body)
+        leaveBody = stringResource(if (finished > 0) R.string.ccl_leave_body_session else R.string.ccl_leave_body),
+        extraItems = { _ ->
+            androidx.compose.runtime.DisposableEffect(Unit) {
+                game.pause()
+                onDispose { game.resume() }
+            }
+        }
     ) {
         val (_, openCoach) = rememberClCoach("fishing", ready = true)
         BoxWithConstraints(Modifier.fillMaxSize().background(pal.bg)) {
