@@ -104,7 +104,8 @@ object NavRotationTestSupport {
     fun UiDevice.backToMenu() {
         pressBack()
         Thread.sleep(SETTLE_MS)
-        findObject(androidx.test.uiautomator.By.text("Leave"))?.let {
+        val leaveLabel = InstrumentationRegistry.getInstrumentation().targetContext.getString(com.gamesuite.R.string.gc_leave)
+        findObject(androidx.test.uiautomator.By.text(leaveLabel))?.let {
             it.click()
             Thread.sleep(SETTLE_MS)
         }
