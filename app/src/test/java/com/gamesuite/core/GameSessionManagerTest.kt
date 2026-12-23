@@ -61,6 +61,41 @@ class GameSessionManagerTest {
         return manager
     }
 
+    private class ClockedModule : GameModule by FakeModule() {
+        var running = true
+        override fun pause() { running = false }
+        override fun resume() { running = true }
+    }
+
+    @Test
+    fun `returning to the app keeps the game paused under an overlay that is still open`() {
+        val manager = GameSessionManager()
+        val game = ClockedModule()
+        manager.setActiveModule(game)
+        manager.pauseForOverlay()
+        manager.pauseActiveGame() // backgrounded with the help dialog open
+        manager.resumeActiveGame()
+        assertEquals(false, game.running)
+        manager.resumeFromOverlay()
+        assertEquals(true, game.running)
+        manager.pauseActiveGame() // no overlay: a normal round trip resumes
+        manager.resumeActiveGame()
+        assertEquals(true, game.running)
+    }
+
+    @Test
+    fun `an overlay pause does not outlive its game`() {
+        val manager = GameSessionManager()
+        manager.setActiveModule(ClockedModule())
+        manager.pauseForOverlay()
+        manager.setActiveModule(null) // left from the dialog, which never resumes
+        val next = ClockedModule()
+        manager.setActiveModule(next)
+        manager.pauseActiveGame()
+        manager.resumeActiveGame()
+        assertEquals(true, next.running)
+    }
+
     @Test
     fun `endActiveGame publishes a MatchOutcome when a module is active`() {
         val manager = managerReadyToEnd()
