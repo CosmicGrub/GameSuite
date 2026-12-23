@@ -165,7 +165,7 @@ class FlickRinkGame(
             val winner = if (together) teamWon else (s?.winners?.contains(i) == true)
             PlayerScore(p.playerId, score, isWinner = winner)
         }
-        endMatch(GameResult(scores = scores))
+        endMatch(GameResult(scores = scores, sharedBoard = together))
     }
 
     // ---- resume ---------------------------------------------------------------------------------

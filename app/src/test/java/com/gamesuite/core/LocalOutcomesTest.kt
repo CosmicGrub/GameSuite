@@ -69,6 +69,16 @@ class LocalOutcomesTest {
         assertEquals(LocalOutcome.DRAW, deriveLocalOutcome(players, 0, tie, GameCategory.OTHER))
     }
 
+    @Test
+    fun `a tied competitive arcade session is a draw but a failed co-op one is a loss`() {
+        // Light Trail / Reaction Duel: level win tallies, nobody flagged.
+        val players = listOf(human, bot)
+        val tie = result(s("p1", 1, false), s("bot1", 1, false))
+        assertEquals(LocalOutcome.DRAW, deriveLocalOutcome(players, 0, tie, GameCategory.ARCADE))
+        // Find It Group Hunt, Stack Zoo co-op, Flick Rink co-op: the seats failed together.
+        assertEquals(LocalOutcome.LOSS, deriveLocalOutcome(players, 0, tie.copy(sharedBoard = true), GameCategory.ARCADE))
+    }
+
     // --- pass and play ---
 
     @Test

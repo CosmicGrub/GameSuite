@@ -136,7 +136,8 @@ class FindItGame(
                 scores = context.players.mapIndexed { i, p ->
                     val score = scores.getOrElse(i) { 0 }
                     PlayerScore(p.playerId, score, isWinner = if (coop) progress > 0 else (top > 0 && score == top))
-                }
+                },
+                sharedBoard = coop
             )
         )
     }
