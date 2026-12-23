@@ -43,6 +43,8 @@ class ProfilesViewModel(app: Application) : AndroidViewModel(app) {
     /** Null until the profile list has been read (and while it is unreadable): the app is restricted meanwhile. */
     val profiles: StateFlow<ProfilesState?> = _profiles
 
+    private val pendingSwitch = PendingSwitch()
+
     private val _profilesUnreadable = MutableStateFlow(false)
     /** True when a stored profile list exists but cannot be read (it was quarantined, nothing was overwritten). */
     val profilesUnreadable: StateFlow<Boolean> = _profilesUnreadable
@@ -110,8 +112,9 @@ class ProfilesViewModel(app: Application) : AndroidViewModel(app) {
      * default profile's data.
      */
     private fun acceptProfiles(st: ProfilesState) {
-        st.pointScopeAtActive()
-        _profiles.value = st
+        val shown = pendingSwitch.resolve(st)
+        shown.pointScopeAtActive()
+        _profiles.value = shown
     }
 
     private fun applyControlsLoad(l: ControlsLoad) {
@@ -160,9 +163,16 @@ class ProfilesViewModel(app: Application) : AndroidViewModel(app) {
         // Optimistic: access rules must follow the switch at once, not after the DataStore round-trip.
         _profiles.value = _profiles.value?.let { ProfilesLogic.switch(it, id) }
         syncNetworkPolicy()
+        pendingSwitch.begin(id)
         viewModelScope.launch {
             try {
-                store.switchTo(id)
+                var written = false
+                try {
+                    store.switchTo(id)
+                    written = true
+                } finally {
+                    pendingSwitch.finished(id, written)
+                }
                 seedClub(target)
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
