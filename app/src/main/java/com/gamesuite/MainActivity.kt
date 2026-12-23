@@ -440,8 +440,8 @@ class MainActivity : ComponentActivity() {
                     // GameChrome pauses the active game while any of its overlays (menu, help, leave dialog) is open.
                     val overlayPauseHost = remember {
                         com.gamesuite.uikit.OverlayPauseHost(
-                            pause = { sessionManager.currentModule?.pause() },
-                            resume = { sessionManager.currentModule?.resume() },
+                            pause = { sessionManager.pauseForOverlay() },
+                            resume = { sessionManager.resumeFromOverlay() },
                             isPaused = { (sessionManager.currentModule as? com.gamesuite.core.PausableGame)?.isPaused == true }
                         )
                     }

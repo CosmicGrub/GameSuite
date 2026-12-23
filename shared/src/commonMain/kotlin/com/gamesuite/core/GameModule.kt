@@ -104,7 +104,9 @@ data class PlayerInfo(
 
 data class GameResult(
     val wasAborted: Boolean = false,
-    val scores: List<PlayerScore> = emptyList()
+    val scores: List<PlayerScore> = emptyList(),
+    /** True when the seats played TOGETHER (a co-op arcade mode): with nobody flagged a winner the team failed, it did not tie. */
+    val sharedBoard: Boolean = false
 )
 
 data class PlayerScore(

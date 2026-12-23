@@ -977,8 +977,34 @@ class UnoGame : GameModule, ResumableGame {
     val targetScore: Int get() = rules.targetScore
     private val matchTargetScore: Int get() = rules.targetScore
 
+    /**
+     * Going out on a draw card still makes the next player draw before the round is scored (official
+     * rule). A plain Draw Two has already been dealt by [playCard]; a Wild Draw Four, or a stacked draw,
+     * is still pending here. There is no colour or Challenge step for it: a Challenge asks whether the
+     * player held the previous colour, and a player who just went out holds nothing, so it always fails.
+     */
+    private fun settleFinalDrawPenalty(playerIndex: Int) {
+        val s = state.value ?: return
+        if (s.pendingDraw <= 0) return
+        val victimIndex = advanceIndex(playerIndex, s.direction, s.players.size)
+        val drawn = drawFromPile(s.pendingDraw)
+        val players = s.players.toMutableList()
+        players[victimIndex] = players[victimIndex].copy(hand = players[victimIndex].hand + drawn, calledUno = false)
+        commitState(
+            s.copy(
+                players = players,
+                discardPile = currentDiscardPile(),
+                pendingDraw = 0,
+                colorBeforeWildDrawFour = null,
+                drawPileSize = drawPile.size,
+                lastAction = "${players[victimIndex].displayName} draws ${drawn.size}"
+            )
+        )
+    }
+
     private fun checkWinAfterPlay(playerIndex: Int, newHand: List<UnoCard>) {
         if (newHand.isNotEmpty()) return
+        settleFinalDrawPenalty(playerIndex)
         val s = state.value ?: return
         val winner = s.players[playerIndex]
 

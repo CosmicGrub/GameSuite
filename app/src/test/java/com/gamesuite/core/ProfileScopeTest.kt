@@ -1,5 +1,9 @@
 package com.gamesuite.core
 
+import com.gamesuite.profiles.Profile
+import com.gamesuite.profiles.ProfileKind
+import com.gamesuite.profiles.ProfilesState
+import com.gamesuite.profiles.pointScopeAtActive
 import java.io.File
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -21,6 +25,18 @@ class ProfileScopeTest {
         assertEquals("favorites.k1a2b3c4", ProfileScope.prefsName("favorites"))
         assertEquals(File("files", "saved_games.k1a2b3c4"), ProfileScope.savedGamesDir(File("files")))
         assertEquals("k1a2b3c4", ProfileScope.activeId.value)
+    }
+
+    @Test fun `a recovered profile list points the scope at its active profile`() {
+        // The bootstrap failed, so the scope is still the default (adult) one.
+        val kid = Profile("k1a2b3c4", "Sam", kind = ProfileKind.KID)
+        val recovered = ProfilesState(listOf(Profile("default", "Alex"), kid), activeId = kid.id)
+        recovered.pointScopeAtActive()
+        assertEquals("k1a2b3c4", ProfileScope.current())
+        assertTrue(ProfileScope.isActiveKid)
+        recovered.copy(activeId = "default").pointScopeAtActive()
+        assertEquals("default", ProfileScope.current())
+        assertFalse(ProfileScope.isActiveKid)
     }
 
     @Test fun `unsafe ids fall back to the default profile`() {

@@ -93,6 +93,51 @@ class UnoGameScoringAndReshuffleTest {
         assertEquals(9, after.cumulativeScores["p2"])
     }
 
+    private fun goOutOn(card: UnoCard, rules: UnoRules, pending: Int = 0, top: UnoCard = UnoCard(UnoColor.RED, UnoRank.FIVE, 9000)): Pair<UnoState, UnoState> {
+        val game = newGame(teamPlay = false)
+        game.rules = rules
+        val s = game.state.value!!
+        game.state.value = s.copy(
+            players = s.players.mapIndexed { i, p -> if (i == 0) p.copy(hand = listOf(card)) else p },
+            currentPlayerIndex = 0, currentColor = UnoColor.RED, discardPile = listOf(top),
+            pendingDraw = pending, awaitingColorChoice = false, awaitingChallenge = false,
+            roundOver = false, matchOver = false, cumulativeScores = emptyMap()
+        )
+        val before = game.state.value!!
+        game.playCard(0, card)
+        return before to game.state.value!!
+    }
+
+    private fun assertVictimPaid(before: UnoState, after: UnoState, cards: Int) {
+        assertTrue(after.roundOver)
+        assertEquals(before.players[1].hand.size + cards, after.players[1].hand.size)
+        assertEquals(before.players[2].hand.size, after.players[2].hand.size)
+        assertEquals(0, after.pendingDraw)
+        // The penalty cards count toward the winner's round score.
+        assertEquals(after.players.drop(1).sumOf { p -> p.hand.sumOf { it.scoreValue } }, after.cumulativeScores["p0"])
+    }
+
+    @Test
+    fun `going out on a Wild Draw Four makes the next player draw four before scoring`() {
+        val (before, after) = goOutOn(UnoCard(UnoColor.WILD, UnoRank.WILD_DRAW_FOUR, 9001), UnoRules(stackDraw = false))
+        assertVictimPaid(before, after, 4)
+    }
+
+    @Test
+    fun `going out on a stacked draw card makes the next player draw the whole stack before scoring`() {
+        val (before, after) = goOutOn(
+            UnoCard(UnoColor.RED, UnoRank.DRAW_TWO, 9001), UnoRules(stackDraw = true),
+            pending = 2, top = UnoCard(UnoColor.BLUE, UnoRank.DRAW_TWO, 9000)
+        )
+        assertVictimPaid(before, after, 4)
+    }
+
+    @Test
+    fun `going out on a plain Draw Two draws two once`() {
+        val (before, after) = goOutOn(UnoCard(UnoColor.RED, UnoRank.DRAW_TWO, 9001), UnoRules(stackDraw = false))
+        assertVictimPaid(before, after, 2)
+    }
+
     /** Audit finding: every caller of drawFromPile() captured `val s = state.value` BEFORE
      *  drawing, then committed `s.copy(...)` built from that now-stale snapshot afterward --
      *  silently reverting ensureDrawPile()'s reshuffle and leaving cards double-counted

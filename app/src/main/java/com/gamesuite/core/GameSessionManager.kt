@@ -92,6 +92,7 @@ class GameSessionManager : ViewModel() {
      * when leaving it. [route] is the nav route it was launched on and keys its saved game.
      */
     fun setActiveModule(module: GameModule?, route: String? = null) {
+        if (module !== activeModule) overlayHoldsPause = false
         activeModule = module
         activeRoute = if (module != null) route else null
     }
@@ -229,6 +230,22 @@ class GameSessionManager : ViewModel() {
 
     /** Forward from the host Activity's onResume. */
     fun resumeActiveGame() {
+        if (overlayHoldsPause) return // the game must not run on under an open menu / help / leave dialog
+        activeModule?.resume()
+    }
+
+    /** True while the game chrome keeps the game paused for an open overlay (menu, help, leave dialog). */
+    private var overlayHoldsPause = false
+
+    /** The first overlay opened: pause, and stay paused through a trip to the background until [resumeFromOverlay]. */
+    fun pauseForOverlay() {
+        overlayHoldsPause = true
+        activeModule?.pause()
+    }
+
+    /** The last overlay closed. */
+    fun resumeFromOverlay() {
+        overlayHoldsPause = false
         activeModule?.resume()
     }
 

@@ -43,6 +43,8 @@ class ProfilesViewModel(app: Application) : AndroidViewModel(app) {
     /** Null until the profile list has been read (and while it is unreadable): the app is restricted meanwhile. */
     val profiles: StateFlow<ProfilesState?> = _profiles
 
+    private val pendingSwitch = PendingSwitch()
+
     private val _profilesUnreadable = MutableStateFlow(false)
     /** True when a stored profile list exists but cannot be read (it was quarantined, nothing was overwritten). */
     val profilesUnreadable: StateFlow<Boolean> = _profilesUnreadable
@@ -96,12 +98,23 @@ class ProfilesViewModel(app: Application) : AndroidViewModel(app) {
         _profilesUnreadable.value = l.corrupt
         val st = l.state
         when {
-            st != null -> _profiles.value = ProfilesLogic.sanitize(st, System.currentTimeMillis())
+            st != null -> acceptProfiles(ProfilesLogic.sanitize(st, System.currentTimeMillis()))
             // Nothing stored at all (first run, normally already written by the bootstrap): the default adult profile.
-            !l.corrupt -> _profiles.value = ProfilesLogic.sanitize(null, System.currentTimeMillis())
+            !l.corrupt -> acceptProfiles(ProfilesLogic.sanitize(null, System.currentTimeMillis()))
             // Unreadable and unrecoverable: keep what we have (null = restricted). NEVER default to an adult.
         }
         syncNetworkPolicy()
+    }
+
+    /**
+     * Shows [st], after pointing the data scope at its active profile. A bootstrap that timed out or hit an IO error
+     * leaves [ProfileScope] on the default profile, so without this the recovered profile would read and write the
+     * default profile's data.
+     */
+    private fun acceptProfiles(st: ProfilesState) {
+        val shown = pendingSwitch.resolve(st)
+        shown.pointScopeAtActive()
+        _profiles.value = shown
     }
 
     private fun applyControlsLoad(l: ControlsLoad) {
@@ -146,14 +159,20 @@ class ProfilesViewModel(app: Application) : AndroidViewModel(app) {
     fun switchTo(id: String) {
         val target = _profiles.value?.byId(id) ?: return
         _parentUnlocked.value = false
-        ProfileScope.setActive(id)
-        ProfileScope.setActiveKid(target.isKid)
+        target.pointScopeHere()
         // Optimistic: access rules must follow the switch at once, not after the DataStore round-trip.
         _profiles.value = _profiles.value?.let { ProfilesLogic.switch(it, id) }
         syncNetworkPolicy()
+        pendingSwitch.begin(id)
         viewModelScope.launch {
             try {
-                store.switchTo(id)
+                var written = false
+                try {
+                    store.switchTo(id)
+                    written = true
+                } finally {
+                    pendingSwitch.finished(id, written)
+                }
                 seedClub(target)
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
@@ -280,3 +299,12 @@ class ProfilesViewModel(app: Application) : AndroidViewModel(app) {
         const val RETRY_MILLIS = 5_000L
     }
 }
+
+/** Points the process-wide data scope (store names, curated word pools) at this profile. */
+internal fun Profile.pointScopeHere() {
+    ProfileScope.setActive(id)
+    ProfileScope.setActiveKid(isKid)
+}
+
+/** Points the process-wide data scope at the active profile of this list. */
+internal fun ProfilesState.pointScopeAtActive() = active.pointScopeHere()

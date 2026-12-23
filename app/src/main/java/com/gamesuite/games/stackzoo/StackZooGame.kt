@@ -162,7 +162,8 @@ class StackZooGame(
                     } else {
                         PlayerScore(p.playerId, stacked.getOrElse(i) { 0 }, isWinner = anyStacked)
                     }
-                }
+                },
+                sharedBoard = mode != ZooMode.TAKE_TURNS
             )
         )
     }

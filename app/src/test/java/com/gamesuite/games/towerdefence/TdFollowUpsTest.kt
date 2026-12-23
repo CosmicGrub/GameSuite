@@ -59,6 +59,32 @@ class TdFollowUpsTest {
         error("no valid anchor")
     }
 
+    @Test
+    fun aWalkerRingedInByTowersIsMovedBackToTheRouteInsteadOfStrandingTheWave() {
+        val game = openGame()
+        val terrain = game.level.terrain!!
+        // A closed ring of eight towers around a 2x2 pocket, somewhere it leaves every entrance's route open.
+        val ring = listOf(0 to 0, 2 to 0, 4 to 0, 0 to 2, 4 to 2, 0 to 4, 2 to 4, 4 to 4)
+        fun legal(ax: Int, ay: Int): Boolean {
+            game.state.value = game.state.value.copy(towers = emptyList(), gold = 100_000)
+            return ring.all { (dx, dy) -> game.placeTower(ax + dx, ay + dy, TdRole.SUPPORT) is TdPlaceResult.Ok }
+        }
+        val at = (0 until TdGrid.ROWS - 5).flatMap { y -> (0 until TdGrid.COLS - 5).map { it to y } }.first { legal(it.first, it.second) }
+        val pocket = TdGrid.towerCentre(at.first + 2, at.second + 2)
+        assertFalse("the pocket is sealed", game.currentFlow()!!.reachable(TdGrid.cellOf(pocket.x, pocket.y)))
+
+        game.state.value = game.state.value.copy(
+            enemies = listOf(enemy(1, TdEnemyKind.BRUTE, pocket.x, pocket.y).copy(speed = 1f)), interWaveCooldown = 0f
+        )
+        game.tick(0.05f)
+        val e = game.state.value.enemies.single()
+        assertTrue(game.currentFlow()!!.reachable(TdGrid.cellOf(e.pos.x, e.pos.y)))
+        assertTrue(terrain.passable[TdGrid.cellOf(e.pos.x, e.pos.y)])
+        val lives = game.state.value.lives
+        tickSeconds(game, 60f)
+        assertTrue("it walks on to the castle", game.state.value.lives < lives)
+    }
+
     // ---- ground fire ------------------------------------------------------------------------------
 
     @Test

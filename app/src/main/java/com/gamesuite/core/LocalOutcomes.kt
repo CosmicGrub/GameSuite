@@ -14,11 +14,11 @@ import com.gamesuite.settings.CpuDifficulty
  *      - only the local player was scored (a solo puzzle that solved nothing, a vs-CPU game that
  *        reports just the human's row, e.g. Air Hockey vs the bot) -> [LocalOutcome.LOSS]; this was
  *        the bug: such a session was reported as a draw;
- *      - several players were scored in a game that can genuinely tie ([GameCategory.BOARD],
- *        [GameCategory.CARD], [GameCategory.OTHER]) -> [LocalOutcome.DRAW];
- *      - several players were scored in a puzzle / word / arcade / utility game, where every seat
- *        shares one board or tally (pass-and-play Word Search) and "nobody won" means the board was
- *        not beaten -> [LocalOutcome.LOSS].
+ *      - several players were scored in a puzzle / word / utility game, where every seat shares one
+ *        board or tally (pass-and-play Word Search), or in a co-op mode that says so
+ *        ([GameResult.sharedBoard]): "nobody won" means the board was not beaten -> [LocalOutcome.LOSS];
+ *      - several players were scored in any other game (board, card, competitive arcade: a tied Light
+ *        Trail or Reaction Duel session) -> [LocalOutcome.DRAW].
  *
  * Known limitation: a game that flags several equal-score players as winners (Word Tiles ties,
  * Dominoes ties, the shared Word Search tally) still reports WIN for each of them; the scores alone
@@ -46,7 +46,7 @@ fun deriveLocalOutcome(
         others.any { it.isWinner && isTeammate(it.playerId) } -> LocalOutcome.WIN
         opposing.any { it.isWinner } -> LocalOutcome.LOSS
         opposing.isEmpty() -> LocalOutcome.LOSS
-        category in SHARED_BOARD_CATEGORIES -> LocalOutcome.LOSS
+        result.sharedBoard || category in SHARED_BOARD_CATEGORIES -> LocalOutcome.LOSS
         else -> LocalOutcome.DRAW
     }
 }
@@ -55,7 +55,6 @@ fun deriveLocalOutcome(
 private val SHARED_BOARD_CATEGORIES = setOf(
     GameCategory.PUZZLE,
     GameCategory.WORD,
-    GameCategory.ARCADE,
     GameCategory.UTILITY
 )
 
