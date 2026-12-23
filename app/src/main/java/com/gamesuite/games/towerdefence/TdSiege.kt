@@ -127,7 +127,7 @@ internal object TdSiege {
                 val len = sqrt(to.x * to.x + to.y * to.y)
                 if (len <= 0.35f || travel >= len) leaked = true else pos += to * (travel / len)
             } else {
-                pos = settle(terrain, occupied, pos)
+                pos = settle(terrain, flow, occupied, pos)
                 if (travel > 0f) pos = advanceGround(terrain, flow, occupied, pos, travel)
                 if (terrain.isGate(TdGrid.cellOf(pos.x, pos.y))) leaked = true
             }
@@ -307,19 +307,23 @@ internal object TdSiege {
 
     private fun walkable(t: TdTerrain, occ: BooleanArray, cell: Int): Boolean = t.passable[cell] && !occ[cell]
 
-    /** If a tower was built under the enemy, move it to the nearest free cell centre. */
-    private fun settle(t: TdTerrain, occ: BooleanArray, pos: Offset): Offset {
+    /**
+     * If a tower was built under the enemy, or towers closed a ring around it (placement only guards the spawns' routes),
+     * move it to the nearest free cell centre that still leads to the castle. Without the second case it would stand in
+     * the pocket for ever and the wave could never end.
+     */
+    private fun settle(t: TdTerrain, flow: TdFlow, occ: BooleanArray, pos: Offset): Offset {
         val c = TdGrid.cellOf(pos.x, pos.y)
-        if (walkable(t, occ, c)) return pos
+        if (walkable(t, occ, c) && flow.reachable(c)) return pos
         val cx = TdGrid.cx(c)
         val cy = TdGrid.cy(c)
-        for (r in 1..8) {
+        for (r in 1 until TdGrid.COLS) {
             var best = -1
             var bestD = Float.MAX_VALUE
             for (y in cy - r..cy + r) for (x in cx - r..cx + r) {
                 if (!TdGrid.inBounds(x, y)) continue
                 val i = TdGrid.idx(x, y)
-                if (!walkable(t, occ, i)) continue
+                if (!walkable(t, occ, i) || !flow.reachable(i)) continue
                 val d = dist(TdGrid.centre(i), pos)
                 if (d < bestD) { bestD = d; best = i }
             }
