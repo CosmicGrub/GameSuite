@@ -96,12 +96,22 @@ class ProfilesViewModel(app: Application) : AndroidViewModel(app) {
         _profilesUnreadable.value = l.corrupt
         val st = l.state
         when {
-            st != null -> _profiles.value = ProfilesLogic.sanitize(st, System.currentTimeMillis())
+            st != null -> acceptProfiles(ProfilesLogic.sanitize(st, System.currentTimeMillis()))
             // Nothing stored at all (first run, normally already written by the bootstrap): the default adult profile.
-            !l.corrupt -> _profiles.value = ProfilesLogic.sanitize(null, System.currentTimeMillis())
+            !l.corrupt -> acceptProfiles(ProfilesLogic.sanitize(null, System.currentTimeMillis()))
             // Unreadable and unrecoverable: keep what we have (null = restricted). NEVER default to an adult.
         }
         syncNetworkPolicy()
+    }
+
+    /**
+     * Shows [st], after pointing the data scope at its active profile. A bootstrap that timed out or hit an IO error
+     * leaves [ProfileScope] on the default profile, so without this the recovered profile would read and write the
+     * default profile's data.
+     */
+    private fun acceptProfiles(st: ProfilesState) {
+        st.pointScopeAtActive()
+        _profiles.value = st
     }
 
     private fun applyControlsLoad(l: ControlsLoad) {
@@ -146,8 +156,7 @@ class ProfilesViewModel(app: Application) : AndroidViewModel(app) {
     fun switchTo(id: String) {
         val target = _profiles.value?.byId(id) ?: return
         _parentUnlocked.value = false
-        ProfileScope.setActive(id)
-        ProfileScope.setActiveKid(target.isKid)
+        target.pointScopeHere()
         // Optimistic: access rules must follow the switch at once, not after the DataStore round-trip.
         _profiles.value = _profiles.value?.let { ProfilesLogic.switch(it, id) }
         syncNetworkPolicy()
@@ -280,3 +289,12 @@ class ProfilesViewModel(app: Application) : AndroidViewModel(app) {
         const val RETRY_MILLIS = 5_000L
     }
 }
+
+/** Points the process-wide data scope (store names, curated word pools) at this profile. */
+internal fun Profile.pointScopeHere() {
+    ProfileScope.setActive(id)
+    ProfileScope.setActiveKid(isKid)
+}
+
+/** Points the process-wide data scope at the active profile of this list. */
+internal fun ProfilesState.pointScopeAtActive() = active.pointScopeHere()
